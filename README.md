@@ -14,4 +14,4 @@ The script installs missing packages from CRAN into a project library. Installat
 
 The paper and appendix are in `output/<run>/final_paper/`. For local PDFs, use XeLaTeX with fontspec, amsmath, booktabs, graphicx and hyperref. Otherwise compile the two Overleaf archives with XeLaTeX. Check `validation/completion.json`, `validation/M1_M5_checks.csv` and `validation/version_comparison.csv` in the run directory. The figures are in `illustrate/<run>/`.
 
-The public ZIP includes the code, manuscript template, numerical checks and three public aggregate series. The course package supplies the survey and reference files.
+[Public_Replication.zip](Public_Replication.zip) includes the code, manuscript template, numerical checks and three public aggregate series. The course package supplies the survey and reference files.

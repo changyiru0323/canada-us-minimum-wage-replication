@@ -102,7 +102,7 @@ master_main <- function() {
   ILLUSTRATE_RUN <- file.path(ILLUSTRATE_ROOT, run_id)
   if (!dir.create(RUN,recursive=TRUE,showWarnings=FALSE)) stop("Cannot create output directory: ",RUN)
   if (!dir.create(ILLUSTRATE_RUN,recursive=TRUE,showWarnings=FALSE)) stop("Cannot create figure directory: ",ILLUSTRATE_RUN)
-  cache <- file.path(OUTPUT_ROOT, "cache")
+  cache <- file.path(RUN, "scratch")
 
   # Express wages in 2016 local currency and use a fixed seed for the Canadian bootstrap.
   cfg <- list(package_root = PACKAGE_ROOT, year_start = 2006L, year_end = 2024L,
@@ -123,7 +123,7 @@ master_main <- function() {
     state <- run_01()
     gate <- jsonlite::fromJSON(O("validation/historical_gate.json"))
     check(identical(gate$status, "PASS") && isTRUE(gate$extension_allowed), "US benchmark failed.")
-    saveRDS(state, O("data/prepared_state.rds"), compress = FALSE)
+
     # Use the same sample definitions for the descriptive statistics and the regression panels.
     make_tables(state)
     state <- fit_models(state)
@@ -142,7 +142,7 @@ master_main <- function() {
     programs <- c(programs, file.path(PACKAGE_ROOT,"code",c("paper/en.tex","validation/contrast_reference.csv","validation/inputs.csv","validation/versions.csv")))
     put(data.table::data.table(path = programs, sha256 = vapply(programs, sha, character(1))), O("validation/program_manifest.csv"))
     put(data.table::data.table(path = paths, bytes = file.info(paths)$size, sha256 = vapply(paths, sha, character(1))), O("validation/figure_manifest.csv"))
-  check(length(paths)==147L && !anyDuplicated(paths) && all(file.info(paths)$size>0), "Missing figures")
+    check(length(paths)==147L && !anyDuplicated(paths) && all(file.info(paths)$size>0), "Missing figures")
     jwrite(list(status = "COMPUTED_NUMERIC_CHECKS_PASS", visual_review = "REQUIRED", figure_files = length(paths),
       local_pdfs = all(file.exists(pdfs)), new_R_estimation = TRUE, script = basename(master_file)), O("validation/completion.json"))
 
@@ -339,18 +339,19 @@ author_parts<-function(){
  p<-need("output/regression_eq1/author/data/totransfer.dta")
  id<-digest::digest(list(sha=get(p,SOURCES)$sha256,fields=FIELDS,chunk=settings$chunk))
  dir<-file.path(CACHE,paste0("author_parts_",id));dir.create(dir,showWarnings=FALSE)
- if(file.exists(file.path(dir,"COMPLETE")))return(dir)
- unlink(list.files(dir,full.names=TRUE));skip<-0L;i<-0L
+ skip<-0L;i<-0L
  repeat{
   d<-as.data.table(haven::read_dta(p,col_select=tidyselect::any_of(FIELDS),skip=skip,n_max=settings$chunk))
   if(!nrow(d))break
   for(y in intersect(unique(d$year),1979:2016))saveRDS(d[year==y],file.path(dir,sprintf("%d_%04d.rds",y,i)),compress=FALSE)
   skip<-skip+nrow(d);i<-i+1L;if(nrow(d)<settings$chunk)break
  }
- writeLines("All chunks complete",file.path(dir,"COMPLETE"));dir
+ dir
 }
 us_micro<-function(source,years,pr){
- dir<-if(source=="author")author_parts()else NULL;cc<-pp<-flow<-list()
+ dir <- if (source == "author") author_parts() else NULL
+ if (!is.null(dir)) on.exit(unlink(dir,recursive=TRUE),add=TRUE)
+ cc<-pp<-flow<-list()
  for(y in years){
   files<-if(source=="author")list.files(dir,pattern=paste0("^",y,"_"),full.names=TRUE)else need(sprintf("data/raw/replication_sources/NBER/annual/morg%02d.dta",y%%100))
   sig<-vapply(files,sha,character(1))
@@ -564,10 +565,11 @@ raw<-us_micro(src,1979:2016,pr);put(raw$flow,O("data",paste0(src,"_sample_flow.c
   pass<-compare(ref,des,c("statenum","quarterdate","wagebins"),cols,paste0(src,"_historical_panel"),ints);okall<-okall&&pass
   rm(ref);gc()
   if(src=="nber"){
-   prior<-readRDS(O("data/author_historical.rds"))$design
+   prior<-readRDS(O("data/author_historical.rds"))
    pass<-compare(prior,des,c("statenum","quarterdate","wagebins"),cols,"new_nber_vs_author",ints)
    okall<-okall&&pass
    rm(prior);gc()
+   unlink(O("data/author_historical.rds"))
   }
   cal<-calibrate(des,TRUE,"US")
   fit<-regress(cal,hist=TRUE);export_fit(fit,paste0(src,"_historical"))
@@ -603,7 +605,7 @@ raw<-us_micro(src,1979:2016,pr);put(raw$flow,O("data",paste0(src,"_sample_flow.c
   legacy<-tss+sum(x$wtoverall1979*x$overallcountpc)^2/N
   put(data.table(statistic=c("centered_r2","legacy_uncentered_r2"),value=c(1-rss/tss,1-rss/legacy)),O("models",paste0(src,"_historical_r2_definitions.csv")))
   fits[[src]]<-list(b=fit$b,V=fit$V,stats=fit$stats)
-  saveRDS(list(design=des,fit=fits[[src]]),O("data",paste0(src,"_historical.rds")),compress=FALSE)
+  if (src == "author") saveRDS(des, O("data/author_historical.rds"), compress = FALSE)
   rm(des,cal,fit,x);gc()
  }
  af<-fread(O("data/author_sample_flow.csv"));nf<-fread(O("data/nber_sample_flow.csv"))
@@ -858,7 +860,7 @@ prepare_extension_data <- function() {
   out[[country]]<-list(prices=pr,policy=pol,controls=ctrl,norm=norm,event_flow=flow)
   rm(d,edu);gc()
  }
- saveRDS(out,O("data/extension_preparation.rds"),compress=FALSE)
+
  out
 }
 
@@ -998,7 +1000,7 @@ fit_models <- function(state) {
  }
  state$summary<-data.table::rbindlist(all_summary);state$dynamics<-data.table::rbindlist(all_dynamics);state$bootstrap<-data.table::rbindlist(all_boot)
  put(state$summary,O("models/all_model_summary.csv"));put(state$dynamics,O("models/event_dynamics.csv"));put(state$bootstrap,O("models/Canada_wild_bootstrap.csv"))
- saveRDS(state,O("data/extension_state.rds"),compress=FALSE)
+
  result_tables(state)
 
  state
@@ -1156,7 +1158,7 @@ prepare_appendix_data <- function(state) {
     "B,university_share,,%,equal_observation_weight,sample_sd_n_minus_1,Bachelor-or-higher weights / valid-education population weights × 100.,Missing stays missing; wages are never zero-imputed.,Canada,en,University or higher",
     "B,near_mw_share,,%,equal_observation_weight,sample_sd_n_minus_1,Weights of valid employees at or below 110% of the monthly 15th-day general rate / valid-wage weights × 100.,Missing stays missing; wages are never zero-imputed.,Canada,en,At or below 110% of minimum",
     "B,mw_midmonth_nominal,,CAD/h,equal_observation_weight,sample_sd_n_minus_1,Quarterly valid-wage-employee-weighted average of state/province month 15th-day general rates.,Missing stays missing; wages are never zero-imputed.,Canada,en,Employee-weighted midmonth minimum",
-    "B,mw_midmonth_real,,2016 CAD/h,equal_observation_weight,sample_sd_n_minus_1,\"Monthly 15th-day rate deflated with monthly CPI to 2024, then averaged using valid-wage employee weights.\",Missing stays missing; wages are never zero-imputed.,Canada,en,Real weighted midmonth minimum",
+    "B,mw_midmonth_real,,2016 CAD/h,equal_observation_weight,sample_sd_n_minus_1,\"Monthly 15th-day rate deflated with monthly CPI to 2016 prices, then averaged using valid-wage employee weights.\",Missing stays missing; wages are never zero-imputed.,Canada,en,Real weighted midmonth minimum",
     "B,mw_quarter_max,,CAD/h,equal_observation_weight,sample_sd_n_minus_1,\"Highest general rate effective on any day of the quarter, including month-end changes.\",Missing stays missing; wages are never zero-imputed.,Canada,en,Quarter maximum minimum wage",
     "B,mw_quarter_max_real_2016,,2016 CAD/h,equal_observation_weight,sample_sd_n_minus_1,Quarter maximum nominal rate × mean 2016 CPI / three-month mean CPI.,Missing stays missing; wages are never zero-imputed.,Canada,en,Real quarter maximum minimum",
     "B,real_gdp,,2017 CAD million,equal_observation_weight,sample_sd_n_minus_1,Annual regional chained-2017 real GDP in millions of domestic currency; repeated in four quarters.,Missing stays missing; wages are never zero-imputed.,Canada,en,Annual real GDP repeated quarterly",
@@ -1174,7 +1176,7 @@ prepare_appendix_data <- function(state) {
     "B,university_share,,%,equal_observation_weight,sample_sd_n_minus_1,Bachelor-or-higher weights / valid-education population weights × 100.,Missing stays missing; wages are never zero-imputed.,US,en,University or higher",
     "B,near_mw_share,,%,equal_observation_weight,sample_sd_n_minus_1,Weights of valid employees at or below 110% of the monthly 15th-day general rate / valid-wage weights × 100.,Missing stays missing; wages are never zero-imputed.,US,en,At or below 110% of minimum",
     "B,mw_midmonth_nominal,,USD/h,equal_observation_weight,sample_sd_n_minus_1,Quarterly valid-wage-employee-weighted average of state/province month 15th-day general rates.,Missing stays missing; wages are never zero-imputed.,US,en,Employee-weighted midmonth minimum",
-    "B,mw_midmonth_real,,2016 USD/h,equal_observation_weight,sample_sd_n_minus_1,\"Monthly 15th-day rate deflated with monthly CPI to 2024, then averaged using valid-wage employee weights.\",Missing stays missing; wages are never zero-imputed.,US,en,Real weighted midmonth minimum",
+    "B,mw_midmonth_real,,2016 USD/h,equal_observation_weight,sample_sd_n_minus_1,\"Monthly 15th-day rate deflated with monthly CPI to 2016 prices, then averaged using valid-wage employee weights.\",Missing stays missing; wages are never zero-imputed.,US,en,Real weighted midmonth minimum",
     "B,mw_quarter_max,,USD/h,equal_observation_weight,sample_sd_n_minus_1,\"Highest general rate effective on any day of the quarter, including month-end changes.\",Missing stays missing; wages are never zero-imputed.,US,en,Quarter maximum minimum wage",
     "B,mw_quarter_max_real_2016,,2016 USD/h,equal_observation_weight,sample_sd_n_minus_1,Quarter maximum nominal rate × mean 2016 CPI / three-month mean CPI.,Missing stays missing; wages are never zero-imputed.,US,en,Real quarter maximum minimum",
     "B,real_gdp,,2017 USD million,equal_observation_weight,sample_sd_n_minus_1,Annual regional chained-2017 real GDP in millions of domestic currency; repeated in four quarters.,Missing stays missing; wages are never zero-imputed.,US,en,Annual real GDP repeated quarterly",
