@@ -81,17 +81,17 @@ PACKAGE_ROOT <- normalizePath(file.path(dirname(master_file), ".."), winslash = 
 OUTPUT_ROOT <- file.path(PACKAGE_ROOT, "output")
 ILLUSTRATE_ROOT <- file.path(PACKAGE_ROOT, "illustrate")
 
-master_main <- function() {
+master_main <- function(analysis_only = FALSE) {
   prepare_packages(PACKAGE_ROOT)
   expected <- read.csv(file.path(PACKAGE_ROOT,"code","validation","inputs.csv"),
                        stringsAsFactors=FALSE, fileEncoding="UTF-8")
   absent <- expected$file[!file.exists(file.path(PACKAGE_ROOT,expected$file))]
   if (length(absent)) stop("Incomplete extraction. Missing: ", paste(head(absent,5),collapse=", "))
   if (!dir.exists(OUTPUT_ROOT) && !dir.create(OUTPUT_ROOT,recursive=TRUE,showWarnings=FALSE)) stop("Extract the archive to a writable directory.")
-  engine <- find_xelatex()
+  engine <- if (analysis_only) "" else find_xelatex()
   if (nzchar(engine)) {
     Sys.setenv(PATH = paste(dirname(engine), Sys.getenv("PATH"), sep=.Platform$path.sep))
-  } else {
+  } else if (!analysis_only) {
     message("XeLaTeX unavailable. The run will generate both Overleaf archives.")
   }
   oldwd <- setwd(PACKAGE_ROOT); on.exit(setwd(oldwd),add=TRUE)
@@ -133,18 +133,24 @@ master_main <- function() {
     verify_integrity(protected)
     paths <- validate_figures()
     paths <- c(paths,plot_m5(contrasts))
-    build_paper(contrasts,state)
-    pdfs <- file.path(RUN,"final_paper",c("Paper_EN.pdf","Appendix_EN.pdf"))
-    archives <- sub("[.]pdf$", ".zip", pdfs)
-    check(all(file.exists(archives)), "Missing Overleaf archives")
-    if (nzchar(engine)) check(all(file.exists(pdfs)), "Missing PDFs")
+    local_pdfs <- FALSE
+    if (!analysis_only) {
+      build_paper(contrasts,state)
+      pdfs <- file.path(RUN,"final_paper",c("Paper_EN.pdf","Appendix_EN.pdf"))
+      archives <- sub("[.]pdf$", ".zip", pdfs)
+      check(all(file.exists(archives)), "Missing Overleaf archives")
+      if (nzchar(engine)) check(all(file.exists(pdfs)), "Missing PDFs")
+      local_pdfs <- all(file.exists(pdfs))
+    }
     writeLines(capture.output(sessionInfo()),O('validation/sessionInfo.txt'))
-    programs <- c(programs, file.path(PACKAGE_ROOT,"code",c("paper/en.tex","validation/contrast_reference.csv","validation/inputs.csv","validation/versions.csv")))
+    sources <- c("validation/contrast_reference.csv", "validation/inputs.csv", "validation/versions.csv")
+    if (!analysis_only) sources <- c("paper/en.tex", sources)
+    programs <- c(programs, file.path(PACKAGE_ROOT, "code", sources))
     put(data.table::data.table(path = programs, sha256 = vapply(programs, sha, character(1))), O("validation/program_manifest.csv"))
     put(data.table::data.table(path = paths, bytes = file.info(paths)$size, sha256 = vapply(paths, sha, character(1))), O("validation/figure_manifest.csv"))
     check(length(paths)==147L && !anyDuplicated(paths) && all(file.info(paths)$size>0), "Missing figures")
     jwrite(list(status = "COMPUTED_NUMERIC_CHECKS_PASS", visual_review = "REQUIRED", figure_files = length(paths),
-      local_pdfs = all(file.exists(pdfs)), new_R_estimation = TRUE, script = basename(master_file)), O("validation/completion.json"))
+      analysis_only = analysis_only, local_pdfs = local_pdfs, new_R_estimation = TRUE, script = basename(master_file)), O("validation/completion.json"))
 
     TRUE
   }, error = function(e) {
@@ -2525,4 +2531,4 @@ typeset <- function(dir,base,lang) {
   invisible(TRUE)
 }
 
-master_main()
+master_main(analysis_only = "--analysis-only" %in% commandArgs(trailingOnly = TRUE))

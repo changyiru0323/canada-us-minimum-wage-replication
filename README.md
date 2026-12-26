@@ -8,16 +8,17 @@ Use 64-bit R 4.4 or later in a UTF-8 locale. Allow 10 GB for inputs and 20 GB fo
 
 ```sh
 python3 download.py
+cp replicate.R replication/code/replicate.R
 cd replication
-Rscript --vanilla code/replicate.R
+Rscript --vanilla code/replicate.R --analysis-only
 ```
 
-The script installs missing packages from CRAN into a project library. Installation may require internet access, system libraries and a compiler. The tested package versions are listed in `code/validation/versions.csv`. Each run checks the input hashes and the historical US estimates before estimating the extensions.
+The copy step selects the checked-out script after the downloader verifies the original release. Install R.utils for compressed survey data. The script installs other missing packages from CRAN into a project library. Installation may require internet access, system libraries and a compiler. The tested package versions are listed in `code/validation/versions.csv`. Each run checks the input hashes and the historical US estimates before estimating the extensions.
 
-The paper and appendix are in `output/<run>/final_paper/`. For local PDFs, use XeLaTeX with fontspec, amsmath, booktabs, graphicx and hyperref. Otherwise compile the two Overleaf archives with XeLaTeX. Check `validation/completion.json`, `validation/M1_M5_checks.csv` and `validation/version_comparison.csv` in the run directory. The figures are in `illustrate/<run>/`.
+The analysis writes processed data, estimates and tables to `output/<run>/data/`, `models/`, `tables/` and `proposal/appendix/tables/`. Omit `--analysis-only` to also build the manuscripts locally. Check `validation/completion.json`, `validation/M1_M5_checks.csv` and `validation/version_comparison.csv` in the run directory. The figures are in `illustrate/<run>/`.
 
 [Public_Replication.zip](Public_Replication.zip) includes the code, manuscript template, numerical checks and three public aggregate series. The full release includes the survey and reference files.
 
 ## GitHub Actions
 
-Run [Full replication](https://github.com/changyiru0323/canada-us-minimum-wage-replication/actions/workflows/replicate.yml) on the default branch. The workflow runs the original analysis in a clean Ubuntu environment and checks the historical benchmark, 80 model contrasts, 147 figure files, both PDFs and both Overleaf archives. The `replication-results` artifact contains the logs, validation reports, figures and manuscripts. Automated checks cover numerical agreement and file integrity. Visual review is separate.
+Run [Replicate data, models, tables and figures](https://github.com/changyiru0323/canada-us-minimum-wage-replication/actions/workflows/replicate.yml) on the default branch. The workflow checks 350 inputs, the historical benchmark, 80 model contrasts, 147 figure files and 12 descriptive table images. It skips manuscript generation. The `processed-data` artifact contains derived datasets. The `replication-results` artifact contains models, tables, figures, logs and validation reports.

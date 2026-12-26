@@ -1,4 +1,4 @@
-name: Full replication
+name: Replicate data, models, tables and figures
 on:
   workflow_dispatch:
 permissions:
@@ -17,25 +17,25 @@ jobs:
         with:
           r-version: '4.4.1'
           use-public-rspm: true
-      - name: Install system prerequisites and XeLaTeX
+      - name: Install system prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends texlive-xetex texlive-latex-extra texlive-fonts-recommended lmodern poppler-utils libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev libfreetype6-dev libharfbuzz-dev libfribidi-dev libpng-dev libjpeg-dev libtiff-dev libwebp-dev
-          kpsewhich pzdr.tfm
+          sudo apt-get install -y --no-install-recommends poppler-utils libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev libfreetype6-dev libharfbuzz-dev libfribidi-dev libpng-dev libjpeg-dev libtiff-dev libwebp-dev
           df -h
       - name: Download and check all 350 inputs from GitHub
         run: |
           python3 download.py
+          cp replicate.R replication/code/replicate.R
           df -h .
       - name: Install R packages
         run: |
           Rscript --vanilla -e 'p <- c(read.csv("replication/code/validation/versions.csv")$package, "R.utils"); install.packages(setdiff(p,rownames(installed.packages())), repos=Sys.getenv("RSPM"), Ncpus=2); stopifnot(all(vapply(p,requireNamespace,logical(1),quietly=TRUE)))'
-      - name: Run the original R analysis
+      - name: Prepare data, estimate models and render tables and figures
         working-directory: replication
         run: |
           set -o pipefail
-          Rscript --vanilla code/replicate.R 2>&1 | tee ../replication.log
-      - name: Check estimates, data integrity, figures and papers
+          Rscript --vanilla code/replicate.R --analysis-only 2>&1 | tee ../replication.log
+      - name: Validate processed data, estimates, tables and figures
         run: python3 verify.py
       - name: Save validation evidence and final outputs
         uses: actions/upload-artifact@v6
@@ -47,8 +47,14 @@ jobs:
             replication.log
             replication/output/*/validation/
             replication/output/*/logs/
-            replication/output/*/models/M1_M5_comparison.csv
-            replication/output/*/final_paper/*_EN.pdf
-            replication/output/*/final_paper/*_EN.zip
-            replication/output/*/final_paper/*/main.log
+            replication/output/*/models/
+            replication/output/*/tables/
+            replication/output/*/proposal/appendix/tables/
             replication/illustrate/
+      - name: Save processed datasets
+        uses: actions/upload-artifact@v6
+        with:
+          name: processed-data
+          compression-level: 0
+          if-no-files-found: error
+          path: replication/output/*/data/
