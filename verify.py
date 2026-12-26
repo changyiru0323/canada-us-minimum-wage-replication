@@ -63,7 +63,12 @@ def main():
     require(len(figures) == 147 and len({r["path"] for r in figures}) == 147, "Unexpected figure count")
     table_dir = run / "proposal/appendix/tables"
     table_pages = rows(table_dir / "table_pages.csv")
-    require(len(table_pages) == 4 and {r["country"] for r in table_pages} == {"Canada", "US"}, "Descriptive table pages missing")
+    require({r["country"] for r in table_pages} == {"Canada", "US"}, "Descriptive tables missing")
+    for country in ("Canada", "US"):
+        country_pages = [r for r in table_pages if r["country"] == country]
+        count = len(country_pages)
+        require(sorted(int(r["part"]) for r in country_pages) == list(range(1, count + 1))
+                and all(int(r["parts"]) == count for r in country_pages), f"Incomplete {country} table pages")
     paths = []
     for entry in figures:
         path = Path(entry["path"])
@@ -71,7 +76,7 @@ def main():
         require(len(data) == int(entry["bytes"]) and hashlib.sha256(data).hexdigest() == entry["sha256"], str(path))
         paths.append(path)
     paths.extend(table_dir / "figures" / (r["file"] + ext) for r in table_pages for ext in (".svg", ".png", ".pdf"))
-    require(len(set(paths)) == 159, "Missing or duplicate output images")
+    require(len(set(paths)) == 147 + 3 * len(table_pages), "Missing or duplicate output images")
     for path in paths:
         data = path.read_bytes()
         if path.suffix == ".svg":
@@ -82,7 +87,7 @@ def main():
             check_pdf(path)
         else:
             raise SystemExit(str(path))
-    print("PASS: 350 inputs, 38 annual datasets, historical benchmark, 80 M1–M5 rows, tables, 147 figures and 12 table images.")
+    print(f"PASS: 350 inputs, 38 annual datasets, historical benchmark, 80 M1–M5 rows, tables, 147 figures and {3 * len(table_pages)} table images.")
 
 
 if __name__ == "__main__":

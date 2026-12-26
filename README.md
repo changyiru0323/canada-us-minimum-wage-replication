@@ -21,4 +21,4 @@ The analysis writes processed data, estimates and tables to `output/<run>/data/`
 
 ## GitHub Actions
 
-Run [Replicate data, models, tables and figures](https://github.com/changyiru0323/canada-us-minimum-wage-replication/actions/workflows/replicate.yml) on the default branch. The workflow checks 350 inputs, the historical benchmark, 80 model contrasts, 147 figure files and 12 descriptive table images. It skips manuscript generation. The `processed-data` artifact contains derived datasets. The `replication-results` artifact contains models, tables, figures, logs and validation reports.
+Run [Replicate data, models, tables and figures](https://github.com/changyiru0323/canada-us-minimum-wage-replication/actions/workflows/replicate.yml) on the default branch. The workflow checks 350 inputs, the historical benchmark, 80 model contrasts, 147 figure files and all descriptive table pages in three formats. It skips manuscript generation. The `processed-data` artifact contains derived datasets. The `replication-results` artifact contains models, tables, figures, logs and validation reports.
