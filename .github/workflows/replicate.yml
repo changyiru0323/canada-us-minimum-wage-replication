@@ -1,0 +1,53 @@
+name: Full replication
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      LC_ALL: C.UTF-8
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.4.1'
+          use-public-rspm: true
+      - name: Install system prerequisites and XeLaTeX
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends texlive-xetex texlive-latex-extra lmodern poppler-utils libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev libfreetype6-dev libharfbuzz-dev libfribidi-dev libpng-dev libjpeg-dev libtiff-dev libwebp-dev
+          df -h
+      - name: Download and check all 350 inputs from GitHub
+        run: |
+          python3 download.py
+          df -h .
+      - name: Install R packages
+        run: |
+          Rscript --vanilla -e 'p <- read.csv("replication/code/validation/versions.csv")$package; install.packages(setdiff(p,rownames(installed.packages())), Ncpus=2); stopifnot(all(vapply(p,requireNamespace,logical(1),quietly=TRUE)))'
+      - name: Run the original R analysis
+        working-directory: replication
+        run: |
+          set -o pipefail
+          Rscript --vanilla code/replicate.R 2>&1 | tee ../replication.log
+      - name: Check estimates, data integrity, figures and papers
+        run: python3 verify.py
+      - name: Save validation evidence and final outputs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replication-results
+          if-no-files-found: warn
+          path: |
+            replication.log
+            replication/output/*/validation/
+            replication/output/*/logs/
+            replication/output/*/models/M1_M5_comparison.csv
+            replication/output/*/final_paper/*_EN.pdf
+            replication/output/*/final_paper/*_EN.zip
+            replication/output/*/final_paper/*/main.log
+            replication/illustrate/

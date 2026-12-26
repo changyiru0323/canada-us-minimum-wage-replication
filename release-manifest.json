@@ -1,0 +1,22 @@
+[
+  {
+    "file": "Replication.zip.001",
+    "bytes": 838860800,
+    "sha256": "4542bd9db87bfc85c96deee49c120815cbe8ea10e60e9541b82103be37bbfe9f"
+  },
+  {
+    "file": "Replication.zip.002",
+    "bytes": 838860800,
+    "sha256": "7c3091b6184e8892cc2a8dd4b6ca2c93ff4e2fa375ae50a48e5ee4676ab8e2d5"
+  },
+  {
+    "file": "Replication.zip.003",
+    "bytes": 838860800,
+    "sha256": "71bd425456b658ed97861d7512f7aa28a9469b2095731e8e8c8fccc505e1396b"
+  },
+  {
+    "file": "Replication.zip.004",
+    "bytes": 726187660,
+    "sha256": "c76f72b9c5c25f3c1d7d6bd971ead5c3749363bd4b1ef9b0974ac27b11cc0042"
+  }
+]
