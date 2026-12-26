@@ -28,7 +28,7 @@ jobs:
           df -h .
       - name: Install R packages
         run: |
-          Rscript --vanilla -e 'p <- read.csv("replication/code/validation/versions.csv")$package; install.packages(setdiff(p,rownames(installed.packages())), Ncpus=2); stopifnot(all(vapply(p,requireNamespace,logical(1),quietly=TRUE)))'
+          Rscript --vanilla -e 'p <- read.csv("replication/code/validation/versions.csv")$package; install.packages(setdiff(p,rownames(installed.packages())), repos=Sys.getenv("RSPM"), Ncpus=2); stopifnot(all(vapply(p,requireNamespace,logical(1),quietly=TRUE)))'
       - name: Run the original R analysis
         working-directory: replication
         run: |
